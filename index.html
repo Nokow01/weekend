@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Notre weekend à deux</title>
-<meta name="claude:search" content="Page illustrée en français pour choisir un weekend à deux en Belgique, du 8 au 10 janvier : Bruxelles, Anvers ou Mons. Elle donne le prix des billets et de l'hôtel par personne, et on touche une ville pour la choisir. Style affiche de voyage au crépuscule, avec un train et des façades à pignons.">
+<meta name="claude:search" content="Page illustrée en français pour choisir un weekend à deux en Belgique, du 8 au 10 janvier : Bruxelles, Anvers ou Mons. Elle donne le prix des billets et de l'hôtel par personne, et on touche une ville pour la choisir, puis on envoie sa réponse. Style affiche de voyage au crépuscule, avec un train et des façades à pignons.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&family=Figtree:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light;--snow:#fff5f1;--ink:#35142f;--plum:#5b2a5e;--brick:#ab332f;--teal:#0f5863;--lamp:#ffd9a0}
@@ -115,16 +115,31 @@ small{display:block;font-size:15px}
 #pick button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #pick span{display:flex;justify-content:space-between;font:700 22px Gabarito,sans-serif}
 #say{font:700 26px/1.2 Gabarito,sans-serif;min-height:64px}
+#send{font:700 20px Gabarito,sans-serif;width:100%;min-height:56px;margin-top:8px;border:0;border-radius:14px;background:var(--ink);color:#fff;cursor:pointer}
+#send:disabled{opacity:.6;cursor:default}
+#send:focus-visible{outline:3px solid var(--brick);outline-offset:3px}
+[hidden]{display:none!important}
 </style>
 <section><div class="in"><h2>Alors, on va où&nbsp;?</h2><p style="margin-top:10px">Touche ta ville préférée.</p>
-<div id="pick"></div><p id="say" aria-live="polite"></p></div></section>
+<div id="pick"></div><p id="say" aria-live="polite"></p><button type="button" id="send" hidden>Envoyer ma réponse</button><p id="info" role="status" style="margin-top:12px"></p></div></section>
 </main>
 <script>{
-const C=[['Bruxelles','brick'],['Anvers','teal'],['Mons','plum']],box=document.getElementById('pick'),say=document.getElementById('say');
-let p=null;try{p=localStorage.getItem('ville')}catch(e){}
+const C=[['Bruxelles','brick'],['Anvers','teal'],['Mons','plum']],box=document.getElementById('pick'),say=document.getElementById('say'),send=document.getElementById('send'),info=document.getElementById('info');
+let p=null,busy=false;try{p=localStorage.getItem('ville')}catch(e){}
 box.innerHTML=C.map(([n,c])=>`<button type="button" id="v-${n}" data-n="${n}" style="--c:var(--${c})"><span>${n}</span></button>`).join('');
-const show=()=>{for(const b of box.children)b.setAttribute('aria-pressed',b.dataset.n===p);say.textContent=C.some(c=>c[0]===p)?`C'est décidé, on part à ${p} le 8 janvier !`:''};
-box.onclick=e=>{const b=e.target.closest('button');if(!b)return;p=p===b.dataset.n?null:b.dataset.n;try{p?localStorage.setItem('ville',p):localStorage.removeItem('ville')}catch(e){}show()};
+const show=()=>{for(const b of box.children)b.setAttribute('aria-pressed',b.dataset.n===p);say.textContent=C.some(c=>c[0]===p)?`C'est décidé, on part à ${p} le 8 janvier !`:'';send.hidden=!p;send.disabled=false;send.textContent='Envoyer ma réponse';info.textContent=''};
+box.onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;p=p===b.dataset.n?null:b.dataset.n;try{p?localStorage.setItem('ville',p):localStorage.removeItem('ville')}catch(e){}show()};
+send.onclick=async()=>{
+  if(busy||!p)return;
+  busy=true;send.disabled=true;send.textContent='Envoi…';info.textContent='';
+  try{
+    const r=await fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({access_key:'f29be296-88c7-4529-ac1f-638799167159',subject:`Weekend : elle a choisi ${p} !`,from_name:'Notre weekend',ville:p,message:`On part à ${p} du 8 au 10 janvier !`})});
+    const d=await r.json();if(!r.ok||!d.success)throw 0;
+    send.textContent='Réponse envoyée';info.textContent='Tu peux encore changer : touche une autre ville et renvoie.';
+  }catch(e){send.disabled=false;send.textContent='Réessayer';info.textContent="La réponse n'est pas partie. Vérifie ta connexion et réessaie."}
+  busy=false;
+};
 show();
 }</script>
 </body></html>
